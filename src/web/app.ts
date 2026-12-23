@@ -89,6 +89,14 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('hashchange', onHash);
 
+// The installed app launched at a page while a window is open: the manifest's launch_handler has Chrome focus
+// that window and hand the page here. Going to it by its hash avoids a reload, and a launch at no page (the
+// app's icon) changes nothing, so the review being written stays.
+window.launchQueue?.setConsumer((launch) => {
+  const hash = launch.targetURL ? new URL(launch.targetURL).hash : '';
+  if (hash) location.hash = hash;
+});
+
 const nb = need('#notify');
 if ('Notification' in window && Notification.permission === 'default') {
   nb.hidden = false;
