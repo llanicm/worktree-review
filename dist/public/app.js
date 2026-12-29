@@ -2684,6 +2684,10 @@ document.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("hashchange", onHash);
+window.launchQueue?.setConsumer((launch) => {
+  const hash = launch.targetURL ? new URL(launch.targetURL).hash : "";
+  if (hash) location.hash = hash;
+});
 var nb = need("#notify");
 if ("Notification" in window && Notification.permission === "default") {
   nb.hidden = false;
