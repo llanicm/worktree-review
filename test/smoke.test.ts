@@ -896,6 +896,10 @@ describe('installing as an app', () => {
       assert.equal(manifest.display, 'standalone');
     });
 
+    test('asks for a launch to focus the window already open', () => {
+      assert.deepEqual(manifest.launch_handler?.client_mode, ['focus-existing', 'auto']);
+    });
+
     test('serves every icon it lists', async () => {
       for (const icon of manifest.icons) {
         const r = await fetch(`${BASE}${icon.src}`);
@@ -917,6 +921,33 @@ describe('installing as an app', () => {
     test('can be installed', async () => {
       const { result } = await page.send('Page.getInstallabilityErrors');
       assert.deepEqual(result.installabilityErrors, []);
+    });
+
+    // Chrome only hands a launch to an installed app, so the page gets a launch queue the test can fire.
+    describe('launched at a page while its window is open', () => {
+      before(async () => {
+        await page.send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(window, 'launchQueue', { value: { setConsumer: (consumer) => { window.__launch = consumer; } } })" });
+        await page.send('Page.reload');
+        await page.waitFor("typeof window.__launch === 'function' && document.readyState === 'complete'");
+        await page.eval("window.__loaded = true");
+        await page.eval(`window.__launch({ targetURL: '${BASE}/#/settings' })`);
+      });
+
+      test('goes to that page', async () => {
+        assert.equal(await page.eval('location.hash'), '#/settings');
+      });
+
+      test("doesn't reload the window", async () => {
+        assert.equal(await page.eval('window.__loaded'), true);
+      });
+
+      describe('then launched at no page', () => {
+        before(() => page.eval(`window.__launch({ targetURL: '${BASE}/' })`));
+
+        test('stays on the page it was on', async () => {
+          assert.equal(await page.eval('location.hash'), '#/settings');
+        });
+      });
     });
   });
 });
